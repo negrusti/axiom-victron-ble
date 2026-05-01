@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Axiom BlueVictron</string>
+    <string name="screen_title">BLE Devices</string>
+    <string name="screen_subtitle">Nearby Bluetooth LE scan results</string>
+    <string name="status_idle">Preparing Bluetooth scan...</string>
+    <string name="status_bluetooth_unavailable">Bluetooth LE is not supported on this device.</string>
+    <string name="status_bluetooth_disabled">Enable Bluetooth to scan for devices.</string>
+    <string name="status_permissions_required">Bluetooth permissions are required to scan.</string>
+    <string name="status_scanning">Scanning for BLE devices...</string>
+    <string name="status_scan_failed">BLE scan failed (code %1$d).</string>
+    <string name="status_scan_complete">Found %1$d BLE device(s).</string>
+    <string name="status_no_devices">No BLE devices found yet.</string>
+    <string name="action_scan">Scan again</string>
+    <string name="unknown_device">Unnamed device</string>
+    <string name="device_address">MAC: %1$s</string>
+    <string name="device_rssi">RSSI: %1$d dBm</string>
+</resources>
