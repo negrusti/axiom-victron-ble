@@ -39,6 +39,12 @@ public class MainActivity extends AppCompatActivity {
     private final Map<String, DeviceRow> devicesByAddress = new LinkedHashMap<>();
     private final List<String> deviceRows = new ArrayList<>();
     private final Runnable stopScanTask = this::stopScan;
+    private BluetoothAdapter bluetoothAdapter;
+    private BluetoothLeScanner bluetoothLeScanner;
+    private ArrayAdapter<String> deviceListAdapter;
+    private TextView statusText;
+    private TextView emptyText;
+    private boolean isScanning;
 
     private final ScanCallback scanCallback = new ScanCallback() {
         @Override
@@ -68,13 +74,6 @@ public class MainActivity extends AppCompatActivity {
                     statusText.setText(R.string.status_permissions_required);
                 }
             });
-
-    private BluetoothAdapter bluetoothAdapter;
-    private BluetoothLeScanner bluetoothLeScanner;
-    private ArrayAdapter<String> deviceListAdapter;
-    private TextView statusText;
-    private TextView emptyText;
-    private boolean isScanning;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
