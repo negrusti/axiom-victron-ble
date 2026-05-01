@@ -7,13 +7,12 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -26,6 +25,8 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,17 +34,18 @@ import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends AppCompatActivity {
-    private static final long SCAN_WINDOW_MS = 10000L;
+    private static final File KEY_FILE = new File("/mnt/internal_slot1/victron.keys");
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<String, DeviceRow> devicesByAddress = new LinkedHashMap<>();
     private final List<String> deviceRows = new ArrayList<>();
-    private final Runnable stopScanTask = this::stopScan;
+
     private BluetoothAdapter bluetoothAdapter;
     private BluetoothLeScanner bluetoothLeScanner;
     private ArrayAdapter<String> deviceListAdapter;
     private TextView statusText;
     private TextView emptyText;
+    private Map<String, byte[]> advertisementKeys = new LinkedHashMap<>();
+    private String keyFileStatus = "";
     private boolean isScanning;
 
     private final ScanCallback scanCallback = new ScanCallback() {
@@ -69,7 +71,7 @@ public class MainActivity extends AppCompatActivity {
     private final ActivityResultLauncher<String[]> permissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
                 if (hasRequiredPermissions()) {
-                    startScan();
+                    loadKeysAndStartScan();
                 } else {
                     statusText.setText(R.string.status_permissions_required);
                 }
@@ -91,7 +93,7 @@ public class MainActivity extends AppCompatActivity {
         BluetoothManager bluetoothManager = getSystemService(BluetoothManager.class);
         bluetoothAdapter = bluetoothManager != null ? bluetoothManager.getAdapter() : null;
 
-        rescanButton.setOnClickListener(v -> ensureScanStarted());
+        rescanButton.setOnClickListener(v -> loadKeysAndStartScan());
         renderEmptyState();
         enterImmersiveMode();
     }
@@ -99,13 +101,24 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        ensureScanStarted();
+        loadKeysAndStartScan();
     }
 
     @Override
     protected void onPause() {
         stopScan();
         super.onPause();
+    }
+
+    private void loadKeysAndStartScan() {
+        try {
+            advertisementKeys = VictronKeyStore.load(KEY_FILE);
+            keyFileStatus = getString(R.string.status_keys_loaded, advertisementKeys.size(), KEY_FILE.getAbsolutePath());
+        } catch (IOException e) {
+            advertisementKeys = new LinkedHashMap<>();
+            keyFileStatus = getString(R.string.status_keys_unreadable, KEY_FILE.getAbsolutePath(), e.getMessage());
+        }
+        ensureScanStarted();
     }
 
     private void ensureScanStarted() {
@@ -163,47 +176,66 @@ public class MainActivity extends AppCompatActivity {
 
         bluetoothLeScanner.startScan(null, settings, scanCallback);
         isScanning = true;
-        statusText.setText(R.string.status_scanning);
-        handler.postDelayed(stopScanTask, SCAN_WINDOW_MS);
+        statusText.setText(getString(R.string.status_scanning, keyFileStatus));
     }
 
     @SuppressLint("MissingPermission")
     private void stopScan() {
-        handler.removeCallbacks(stopScanTask);
         if (bluetoothLeScanner != null && isScanning) {
             bluetoothLeScanner.stopScan(scanCallback);
         }
-        if (isScanning) {
-            statusText.setText(devicesByAddress.isEmpty()
-                    ? getString(R.string.status_no_devices)
-                    : getString(R.string.status_scan_complete, devicesByAddress.size()));
-        }
+        statusText.setText(devicesByAddress.isEmpty()
+                ? getString(R.string.status_no_devices, keyFileStatus)
+                : getString(R.string.status_scan_complete, devicesByAddress.size(), keyFileStatus));
         isScanning = false;
     }
 
     @SuppressLint("MissingPermission")
     private void upsertDevice(@NonNull ScanResult result) {
-        BluetoothDevice device = result.getDevice();
-        String address = device.getAddress();
-        String name = device.getName();
-        if (name == null || name.trim().isEmpty()) {
-            name = getString(R.string.unknown_device);
+        ScanRecord scanRecord = result.getScanRecord();
+        if (scanRecord == null) {
+            return;
         }
 
-        devicesByAddress.put(address, new DeviceRow(name, address, result.getRssi()));
+        byte[] data = scanRecord.getManufacturerSpecificData(VictronInstantReadoutDecoder.VICTRON_COMPANY_ID);
+        if (data == null || !VictronInstantReadoutDecoder.isVictronInstantReadout(data)) {
+            return;
+        }
+
+        BluetoothDevice device = result.getDevice();
+        String address = device.getAddress().toLowerCase(Locale.US);
+        String displayName = device.getName();
+        if (displayName == null || displayName.trim().isEmpty()) {
+            displayName = scanRecord.getDeviceName();
+        }
+
+        VictronInstantReadoutDecoder.Inspection inspection = VictronInstantReadoutDecoder.inspect(data);
+        byte[] key = advertisementKeys.get(address);
+
+        DeviceRow row;
+        if (key == null) {
+            row = DeviceRow.forMissingKey(displayName, address, result.getRssi(), inspection.productName);
+        } else {
+            try {
+                VictronInstantReadoutDecoder.DecodedReadout decoded =
+                        VictronInstantReadoutDecoder.decode(data, key, displayName, address, result.getRssi());
+                row = DeviceRow.forDecoded(decoded);
+            } catch (VictronInstantReadoutDecoder.KeyMismatchException e) {
+                row = DeviceRow.forError(displayName, address, result.getRssi(), inspection.productName,
+                        getString(R.string.error_key_mismatch));
+            } catch (VictronInstantReadoutDecoder.DecodeException e) {
+                row = DeviceRow.forError(displayName, address, result.getRssi(), inspection.productName, e.getMessage());
+            }
+        }
+
+        devicesByAddress.put(address, row);
         rebuildDeviceRows();
     }
 
     private void rebuildDeviceRows() {
         deviceRows.clear();
         for (DeviceRow device : devicesByAddress.values()) {
-            deviceRows.add(String.format(
-                    Locale.US,
-                    "%s\n%s  |  %s",
-                    device.name,
-                    getString(R.string.device_address, device.address),
-                    getString(R.string.device_rssi, device.rssi)
-            ));
+            deviceRows.add(device.render(this));
         }
         deviceListAdapter.notifyDataSetChanged();
         renderEmptyState();
@@ -234,14 +266,71 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static final class DeviceRow {
-        private final String name;
+        private final String title;
         private final String address;
         private final int rssi;
+        private final String productName;
+        private final String primary;
+        private final String secondary;
 
-        private DeviceRow(String name, String address, int rssi) {
-            this.name = name;
+        private DeviceRow(String title, String address, int rssi, String productName, String primary, String secondary) {
+            this.title = title;
             this.address = address;
             this.rssi = rssi;
+            this.productName = productName;
+            this.primary = primary;
+            this.secondary = secondary;
+        }
+
+        private static DeviceRow forDecoded(VictronInstantReadoutDecoder.DecodedReadout decoded) {
+            return new DeviceRow(
+                    decoded.displayName,
+                    decoded.address,
+                    decoded.rssi,
+                    decoded.productName,
+                    decoded.primaryLine,
+                    decoded.secondaryLine
+            );
+        }
+
+        private static DeviceRow forMissingKey(String displayName, String address, int rssi, String productName) {
+            String safeName = displayName == null || displayName.trim().isEmpty() ? productName : displayName;
+            return new DeviceRow(
+                    safeName,
+                    address,
+                    rssi,
+                    productName,
+                    "No advertisement key configured",
+                    "Add this MAC to /mnt/internal_slot1/victron.keys"
+            );
+        }
+
+        private static DeviceRow forError(String displayName, String address, int rssi, String productName, String error) {
+            String safeName = displayName == null || displayName.trim().isEmpty() ? productName : displayName;
+            return new DeviceRow(
+                    safeName,
+                    address,
+                    rssi,
+                    productName,
+                    error,
+                    productName
+            );
+        }
+
+        private String render(MainActivity activity) {
+            StringBuilder builder = new StringBuilder();
+            builder.append(title).append('\n');
+            builder.append(productName).append("  |  ")
+                    .append(activity.getString(R.string.device_address, address))
+                    .append("  |  ")
+                    .append(activity.getString(R.string.device_rssi, rssi));
+            if (primary != null && !primary.isEmpty()) {
+                builder.append('\n').append(primary);
+            }
+            if (secondary != null && !secondary.isEmpty()) {
+                builder.append('\n').append(secondary);
+            }
+            return builder.toString();
         }
     }
 }

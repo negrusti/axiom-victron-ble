@@ -1,22 +1,44 @@
 # Axiom BlueVictron
 
-Minimal Android BLE scanner app for an embedded `800x480` landscape display.
-
-## Target
-
-- Android 6.0 compatible via `minSdk 23`
-- Full-screen landscape UI
-- Native Android Bluetooth LE scan APIs
+Android app for Victron BLE instant readout on an embedded landscape display.
 
 ## Behavior
 
-- Requests the runtime permissions needed for BLE scanning
-- Starts a scan when the activity resumes
-- Lists discovered BLE devices with name, MAC address, and RSSI
-- Stops the active scan when the activity pauses
+- Scans for Victron manufacturer advertisements
+- Loads BLE advertisement decryption keys from `/mnt/internal_slot1/victron.keys`
+- Decrypts and renders instant readout payloads for:
+  - battery monitor / SmartShunt
+  - solar charger
+  - inverter
+  - DC-DC converter
+  - Orion XS
+- Shows missing-key and key-mismatch states per device
+
+## Key file format
+
+Store one device per line in `/mnt/internal_slot1/victron.keys`.
+
+Preferred format:
+
+```text
+AA:BB:CC:DD:EE:FF=00112233445566778899AABBCCDDEEFF
+11:22:33:44:55:66=FFEEDDCCBBAA99887766554433221100
+```
+
+Accepted separators:
+
+- `=`
+- `@`
+- whitespace
+
+Comments beginning with `#` are ignored.
+
+## Getting keys
+
+Use the per-device BLE advertisement key from VictronConnect or another trusted source that exposes the Victron advertisement key for the device. The app expects the raw 16-byte AES key as 32 hex characters.
 
 ## Notes
 
 - Android 12+ requires `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT`
 - Android 6-11 uses location permission for BLE discovery
-- The app has not been built in this workspace unless you run Gradle locally
+- The key file path must be readable by the app process on the target device
