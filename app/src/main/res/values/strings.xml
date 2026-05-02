@@ -5,7 +5,6 @@
     <string name="status_keys_loaded">Loaded %1$d key(s) from %2$s</string>
     <string name="status_keys_unreadable">Could not read %1$s: %2$s</string>
     <string name="unknown_device">Unnamed device</string>
-    <string name="device_address">MAC: %1$s</string>
     <string name="device_rssi">RSSI: %1$d dBm</string>
     <string name="error_key_mismatch">Configured key does not match advertisement.</string>
 </resources>

@@ -3,6 +3,7 @@
     <color name="background_dark">#08111A</color>
     <color name="panel_dark">#102234</color>
     <color name="divider">#24425D</color>
+    <color name="victron_blue">#005BAA</color>
     <color name="text_primary">#F5FBFF</color>
     <color name="text_muted">#A5BCD1</color>
     <color name="accent">#4DD0E1</color>

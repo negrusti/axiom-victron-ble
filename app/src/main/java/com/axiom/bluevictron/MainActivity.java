@@ -306,15 +306,28 @@ public class MainActivity extends AppCompatActivity {
         private String render(MainActivity activity) {
             StringBuilder builder = new StringBuilder();
             builder.append(title).append('\n');
-            builder.append(productName).append("  |  ")
-                    .append(activity.getString(R.string.device_address, address))
-                    .append("  |  ")
-                    .append(activity.getString(R.string.device_rssi, rssi));
-            if (primary != null && !primary.isEmpty()) {
-                builder.append('\n').append(primary);
+            builder.append(productName);
+            String metricsLine = joinLineParts(
+                    primary,
+                    secondary,
+                    activity.getString(R.string.device_rssi, rssi)
+            );
+            if (!metricsLine.isEmpty()) {
+                builder.append('\n').append(metricsLine);
             }
-            if (secondary != null && !secondary.isEmpty()) {
-                builder.append('\n').append(secondary);
+            return builder.toString();
+        }
+
+        private static String joinLineParts(String... parts) {
+            StringBuilder builder = new StringBuilder();
+            for (String part : parts) {
+                if (part == null || part.trim().isEmpty()) {
+                    continue;
+                }
+                if (builder.length() > 0) {
+                    builder.append("  |  ");
+                }
+                builder.append(part);
             }
             return builder.toString();
         }
