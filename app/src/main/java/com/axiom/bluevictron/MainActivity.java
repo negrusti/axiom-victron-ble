@@ -148,7 +148,6 @@ public class MainActivity extends AppCompatActivity {
         stopScan();
         bluetoothLeScanner = bluetoothAdapter.getBluetoothLeScanner();
         if (bluetoothLeScanner == null) {
-            statusText.setText(R.string.status_bluetooth_unavailable);
             return;
         }
 
