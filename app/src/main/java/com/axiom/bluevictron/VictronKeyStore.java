@@ -51,8 +51,12 @@ public final class VictronKeyStore {
     }
 
     private static String normalizeAddress(String raw) throws IOException {
-        String cleaned = raw.trim().replace('-', ':').toLowerCase(Locale.US);
-        if (!cleaned.matches("([0-9a-f]{2}:){5}[0-9a-f]{2}")) {
+        String cleaned = raw.trim()
+                .replace(":", "")
+                .replace("-", "")
+                .trim()
+                .toLowerCase(Locale.US);
+        if (!cleaned.matches("[0-9a-f]{12}")) {
             throw new IOException("invalid MAC address: " + raw);
         }
         return cleaned;

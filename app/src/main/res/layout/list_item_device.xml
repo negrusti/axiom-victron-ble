@@ -5,4 +5,4 @@
     android:layout_height="wrap_content"
     android:padding="12dp"
     android:textColor="@color/text_primary"
-    android:textSize="17sp" />
+    android:textSize="26sp" />

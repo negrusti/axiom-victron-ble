@@ -15,7 +15,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -42,7 +41,6 @@ public class MainActivity extends AppCompatActivity {
     private BluetoothAdapter bluetoothAdapter;
     private BluetoothLeScanner bluetoothLeScanner;
     private ArrayAdapter<String> deviceListAdapter;
-    private TextView statusText;
     private TextView emptyText;
     private Map<String, byte[]> advertisementKeys = new LinkedHashMap<>();
     private String keyFileStatus = "";
@@ -64,7 +62,6 @@ public class MainActivity extends AppCompatActivity {
         @Override
         public void onScanFailed(int errorCode) {
             isScanning = false;
-            statusText.setText(getString(R.string.status_scan_failed, errorCode));
         }
     };
 
@@ -72,8 +69,6 @@ public class MainActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
                 if (hasRequiredPermissions()) {
                     loadKeysAndStartScan();
-                } else {
-                    statusText.setText(R.string.status_permissions_required);
                 }
             });
 
@@ -82,10 +77,8 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        statusText = findViewById(R.id.statusText);
         emptyText = findViewById(R.id.emptyText);
         ListView deviceList = findViewById(R.id.deviceList);
-        Button rescanButton = findViewById(R.id.rescanButton);
 
         deviceListAdapter = new ArrayAdapter<>(this, R.layout.list_item_device, R.id.deviceRowText, deviceRows);
         deviceList.setAdapter(deviceListAdapter);
@@ -93,7 +86,6 @@ public class MainActivity extends AppCompatActivity {
         BluetoothManager bluetoothManager = getSystemService(BluetoothManager.class);
         bluetoothAdapter = bluetoothManager != null ? bluetoothManager.getAdapter() : null;
 
-        rescanButton.setOnClickListener(v -> loadKeysAndStartScan());
         renderEmptyState();
         enterImmersiveMode();
     }
@@ -122,12 +114,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void ensureScanStarted() {
-        if (bluetoothAdapter == null) {
-            statusText.setText(R.string.status_bluetooth_unavailable);
-            return;
-        }
-        if (!bluetoothAdapter.isEnabled()) {
-            statusText.setText(R.string.status_bluetooth_disabled);
+        if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled()) {
             return;
         }
         if (!hasRequiredPermissions()) {
@@ -176,7 +163,6 @@ public class MainActivity extends AppCompatActivity {
 
         bluetoothLeScanner.startScan(null, settings, scanCallback);
         isScanning = true;
-        statusText.setText(getString(R.string.status_scanning, keyFileStatus));
     }
 
     @SuppressLint("MissingPermission")
@@ -184,9 +170,6 @@ public class MainActivity extends AppCompatActivity {
         if (bluetoothLeScanner != null && isScanning) {
             bluetoothLeScanner.stopScan(scanCallback);
         }
-        statusText.setText(devicesByAddress.isEmpty()
-                ? getString(R.string.status_no_devices, keyFileStatus)
-                : getString(R.string.status_scan_complete, devicesByAddress.size(), keyFileStatus));
         isScanning = false;
     }
 
@@ -203,7 +186,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         BluetoothDevice device = result.getDevice();
-        String address = device.getAddress().toLowerCase(Locale.US);
+        String address = normalizeAddress(device.getAddress());
         String displayName = device.getName();
         if (displayName == null || displayName.trim().isEmpty()) {
             displayName = scanRecord.getDeviceName();
@@ -263,6 +246,10 @@ public class MainActivity extends AppCompatActivity {
         if (hasFocus) {
             enterImmersiveMode();
         }
+    }
+
+    private static String normalizeAddress(String rawAddress) {
+        return rawAddress.replace(":", "").replace("-", "").toLowerCase(Locale.US);
     }
 
     private static final class DeviceRow {

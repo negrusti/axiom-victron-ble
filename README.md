@@ -21,8 +21,8 @@ Store one device per line in `/mnt/internal_slot1/victron.keys`.
 Preferred format:
 
 ```text
-AA:BB:CC:DD:EE:FF=00112233445566778899AABBCCDDEEFF
-11:22:33:44:55:66=FFEEDDCCBBAA99887766554433221100
+aabbccddeeff=00112233445566778899aabbccddeeff
+112233445566=ffeeddccbbaa99887766554433221100
 ```
 
 Accepted separators:
@@ -30,6 +30,7 @@ Accepted separators:
 - `=`
 - `@`
 - whitespace
+- optional `:` or `-` inside the MAC address
 
 Comments beginning with `#` are ignored.
 
